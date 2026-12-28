@@ -1,0 +1,23 @@
+diff --git a/instantgs/training/loss.cu b/instantgs/training/loss.cu
+index dea4e7a..bfb4448 100644
+--- a/instantgs/training/loss.cu
++++ b/instantgs/training/loss.cu
+@@ -165,7 +165,8 @@ __global__ void __launch_bounds__(kLossThreads) fusedssimCUDA(int H, int W, int
+ #pragma unroll
+       for (int o = 0; o < 2; ++o) {
+         float2 tap[kWindowTaps];
+-        tap[0] = make_float2(image_rows[o], byteToNormalized(target_rows[o]));
++        const bool masked = target_rows[o] & 1u;
++        tap[0] = make_float2(image_rows[o], masked ? image_rows[o] : byteToNormalized(target_rows[o]));
+ #pragma unroll
+         for (int k = 1; k < kWindowTaps; ++k)
+           tap[k] = make_float2(__shfl_down_sync(kFullWarp, tap[0].x, k), __shfl_down_sync(kFullWarp, tap[0].y, k));
+@@ -190,7 +191,7 @@ __global__ void __launch_bounds__(kLossThreads) fusedssimCUDA(int H, int W, int
+               + ratio * __shfl_down_sync(kFullWarp, derivative[i], 1);
+           filtered[i] = roll(filtered_sums[i], sum, ratio);
+         }
+-        grad[o] = pixelGradient(weights, filtered[0], filtered[1], filtered[2], center[o].x, center[o].y);
++        grad[o] = center[o].x == center[o].y ? 0.0f : pixelGradient(weights, filtered[0], filtered[1], filtered[2], center[o].x, center[o].y);
+         center[o] = tap[2];
+       }
+ 

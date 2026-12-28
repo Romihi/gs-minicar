@@ -1,0 +1,11 @@
+/work/
+/data/
+__pycache__/
+*.pyc
+*.ply
+*.npz
+*.db
+*.mp4
+*.safetensors
+.env
+courses/local_*.json

@@ -1,0 +1,19 @@
+{
+ "name": "course_b",
+ "data": "data/course_b",
+ "cams": ["cam"],
+ "size": [320, 240],
+ "steps": 700,
+ "body": [0],
+ "mask_tight": [0, 4],
+ "near": 20,
+ "seq": 8,
+ "crop": [208, 176, 104],
+ "crop_views": ["0:-36:0", "0:36:0", "0:-36:38", "0:36:38"],
+ "unit_m": 0.8187,
+ "unit_source": "赤い板の高さ 140 mm (3Dの中では 0.171)",
+ "wall_height_m": [0.02, 0.2],
+ "max_range_m": 2.0,
+ "floor_at_z0": true,
+ "floor_z": -0.0705
+}

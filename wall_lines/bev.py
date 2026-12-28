@@ -1,0 +1,14 @@
+"""写真を床の面へ貼って真上から見た絵(1画素=1cm)。python wall_lines/bev.py <コース> [見る距離の上限 m]  -> work/<コース>/lines/bev.png(目盛りなし) bev2x.png(1 m目盛り、1画素=0.5cm) bounds.json"""
+import sys,json,os,numpy as np,cv2,warnings; from concurrent.futures import ThreadPoolExecutor
+warnings.simplefilter('ignore'); H=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); n=sys.argv[1]; far=float(sys.argv[2]) if len(sys.argv)>2 else 1.8; W=f'{H}/work/{n}/'; M=np.array(json.load(open(W+'walls.json'))['map_from_model']); U=np.cbrt(np.linalg.det(M[:3,:3])); p=np.load(W+'poses_all.npz',allow_pickle=True); C=p['C']@M[:3,:3].T+M[:3,3]; x0,y0=C[:,:2].min(0)-1.4; x1,y1=C[:,:2].max(0)+1.4; w,h=int((x1-x0)*100),int((y1-y0)*100); gx,gy=np.meshgrid(x0+(np.arange(w)+.5)/100,y1-(np.arange(h)+.5)/100); G=np.stack([gx,gy,0*gx],-1); Mi=np.linalg.inv(M); X=G@Mi[:3,:3].T+Mi[:3,3]; K=p['K']; KN=7; cs=sorted(set(p['cam'].tolist())); print(n,'カメラ',cs,'K',K.shape,'枚数',len(C),'高さ',C[:,2].mean().round(3),str(p['img'][0]),str(p['img'][-1]))
+fn=lambda i:W+'recon/input/'+os.path.basename(str(p['img'][i])); ms={c:cv2.imread(f"{W}recon/mask{os.path.basename(str(p['img'][list(p['cam']).index(c)]))[1]}.png",0) for c in cs}; D=np.full((KN,h,w),9.,'f4'); I=np.zeros((KN,h,w,3),'u1')
+def one(i):
+    im=cv2.imread(fn(i)); c=int(p['cam'][i]); k=K[cs.index(c)] if K.ndim>1 else K; q=(X-p['C'][i])@p['R'][i].T; rr=np.hypot(q[...,0],q[...,1])+1e-9; th=np.arctan2(rr,q[...,2]); t2=th*th; rd=th*(1+t2*(k[4]+t2*(k[5]+t2*(k[6]+t2*k[7])))); u=(q[...,0]/rr*rd*k[0]+k[2]).astype('f4'); v=(q[...,1]/rr*rd*k[1]+k[3]).astype('f4'); h_,w_=im.shape[:2]; d=(np.linalg.norm(q,axis=-1)*U).astype('f4'); ok=(th<1.4)&(u>3)&(u<w_-4)&(v>3)&(v<h_-4)&(d<far)&(d>.2); ok&=cv2.remap(ms[c],u-.5,v-.5,0)>127; return cv2.remap(im,u-.5,v-.5,1),np.where(ok,d,9.)
+with ThreadPoolExecutor(6) as E:
+    for a in range(0,len(C),24):
+        for im,d in E.map(one,range(a,min(a+24,len(C)))):
+            k=D.argmax(0)[None]; m=d<np.take_along_axis(D,k,0)[0]; ys,xs=np.nonzero(m); kk=k[0][ys,xs]; D[kk,ys,xs]=d[ys,xs]; I[kk,ys,xs]=im[ys,xs]
+N=(D<9).sum(0); V=np.where((D<9)[...,None],I.astype('f4'),np.nan); O=np.nan_to_num(np.nanmedian(V,0)).astype('u1'); O[N<2]=0; os.makedirs(W+'lines',exist_ok=True); cv2.imwrite(W+'lines/bev.png',O); json.dump([x0,y0,x1,y1],open(W+'lines/bounds.json','w')); s=2; Z=cv2.resize(O,None,fx=s,fy=s)
+for x in np.arange(np.ceil(x0),x1): cv2.line(Z,(int((x-x0)*100*s),0),(int((x-x0)*100*s),h*s),(90,90,0),1); cv2.putText(Z,'%d'%x,(int((x-x0)*100*s)+2,12),0,.45,(0,255,255))
+for y in np.arange(np.ceil(y0),y1): cv2.line(Z,(0,int((y1-y)*100*s)),(w*s,int((y1-y)*100*s)),(90,90,0),1); cv2.putText(Z,'%d'%y,(2,int((y1-y)*100*s)-2),0,.45,(0,255,255))
+cv2.imwrite(W+'lines/bev2x.png',Z); print('画素から座標: x = %.3f + 横/200, y = %.3f - 縦/200'%(x0,y1)); print(w,h,'写っている割合 %.2f'%(N>=2).mean())

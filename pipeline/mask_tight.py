@@ -1,0 +1,6 @@
+"""車体を隠す範囲を、床と色が違う所だけに絞る(広い囲みだと手前の床が学習されない)。python mask_tight.py <作業フォルダ> <カメラ> <広げる px>"""
+import sys,os,glob,shutil,numpy as np,cv2; os.chdir(sys.argv[1]); c=sys.argv[2]; g=sorted(glob.glob(f'input/c{c}_*.png'))[::5]; p=f'mask{c}.png'; shutil.copy(p,f'mask{c}_wide.png') if not os.path.exists(f'mask{c}_wide.png') else 0
+A=np.stack([cv2.imread(q) for q in g]); m=np.median(A,0).astype('f4'); o=cv2.imread(f'mask{c}_wide.png',0)<128; ring=o&~cv2.erode(o.astype('u1'),np.ones((9,9)),borderValue=1).astype(bool); f=np.median(m[ring],0); d=np.abs(m-f).max(-1); e=np.hypot(*np.gradient(cv2.GaussianBlur(m.max(-1),(0,0),1))); b=((d>16)|(e>5))&o|((m[...,0]>m[...,1]+20)&(m[...,0]>m[...,2]+20)&(np.arange(len(m))[:,None]>len(m)*.6)); b=cv2.morphologyEx(b.astype('u1'),cv2.MORPH_OPEN,np.ones((2,2))); b=cv2.morphologyEx(b,cv2.MORPH_CLOSE,np.ones((15,15))); C,_=cv2.findContours(b,0,1); b=np.zeros_like(b); [cv2.drawContours(b,[q],-1,1,-1) for q in C if cv2.contourArea(q)>60]
+r=int(sys.argv[3]); b=cv2.dilate(b,cv2.getStructuringElement(2,(2*r+1,)*2)); cv2.imwrite(p,np.where(b>0,0,255).astype('u1')); v=[]
+for a in (m.astype('u1'),A[3],A[60]): q=a.copy(); q[b>0]=(200,0,200); v.append(np.hstack([a,q]))
+cv2.imwrite('bodychk_tight.png',np.vstack(v)); print('床の色',f,'隠す割合 広い %.2f -> %.2f'%(o.mean(),(b>0).mean()))

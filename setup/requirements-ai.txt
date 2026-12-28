@@ -1,0 +1,16 @@
+# 人と他の車の切り抜き、奥行き。torch 2.8.0 と numpy は instantgs 環境の物を使う(venv --system-site-packages)
+--extra-index-url https://download.pytorch.org/whl/cu129
+torchvision==0.23.0+cu129
+transformers==4.57.6
+tokenizers==0.22.2
+huggingface_hub==0.36.2
+hf-xet==1.8.2
+safetensors==0.8.0
+accelerate==1.16.0
+opencv-python-headless==5.1.0.95
+scipy==1.17.1
+psutil==7.2.2
+PyYAML==6.0.5
+regex==2026.12.23
+requests==2.34.2
+tqdm==4.70.2

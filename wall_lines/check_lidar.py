@@ -1,0 +1,7 @@
+"""壁の線を LiDAR の点で採点する(線を引く時には使わない)。先に pipeline/lidar_scale.py を実行しておく。python wall_lines/check_lidar.py <コース> [線.json ...]"""
+import sys,json,os,numpy as np; from scipy.spatial import cKDTree
+H=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); W=f'{H}/work/{sys.argv[1]}/'; w=json.load(open(W+'walls.json')); M=np.array(w['map_from_model']); z=np.load(W+'recon/lidar_pts.npz'); X=(np.c_[z['X'],0*z['X'][:,:1]]@M[:3,:3].T+M[:3,3])[:,:2]
+g=np.floor(X/.03).astype(int); k,ix,c=np.unique(g,axis=0,return_inverse=True,return_counts=True); ix=ix.ravel(); sc=np.array([len(np.unique(z['n'][ix==i])) if c[i]>7 else 0 for i in range(len(k))]); T=np.array([X[ix==i].mean(0) for i in np.nonzero(sc>=8)[0]]); np.savez(W+'truth.npz',T0=T); print('LiDARの壁の点',len(T))   # 8時刻以上で見えた3 cmのます目
+def dn(P): P=np.array(P,float); return np.concatenate([np.linspace(a,b,max(2,int(np.hypot(*(b-a))/.02))) for a,b in zip(P,P[1:])])
+q=lambda ks:np.concatenate([np.array(w[k],float).reshape(-1,2) for k in ks]); A=[('自動 確認済みだけ',q(('confirmed',))),('自動 全部',q(('confirmed','check_model_only','check_depth_only','check_linked')))]+[(os.path.basename(f),np.concatenate([dn(v['points']) for v in json.load(open(f,encoding='utf8'))['walls'] if len(v['points'])>1])) for f in sys.argv[2:]]
+for n,a in A: d=100*cKDTree(a).query(T)[0]; e=100*cKDTree(T).query(a)[0]; print('%-12s 5 cm以内 %.0f%%  10 cm以内 %.0f%%  ずれ 中央 %.1f 90%% %.1f cm'%(n,(d<5).mean()*100,(d<10).mean()*100,np.median(d),np.percentile(d,90)))
