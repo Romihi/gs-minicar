@@ -103,7 +103,7 @@ def check():
     try: import pycolmap,cv2,scipy,matplotlib; r('計算用の Python',True,f'pycolmap {pycolmap.__version__}')
     except ImportError as e: r('計算用の Python',False,f'{e}。setup/requirements-cpu.txt を入れた Python で動かしてください')
     f=shutil.disk_usage(RT).free/2**30; r('空き容量',f>=15,f'{f:.0f} GB (15 GB 以上)')
-    try: gpu('bash setup/check.sh 2>&1 | grep -v cpu | grep -E "^(OK|NG) " || true; u=$(nvidia-smi --query-gpu=memory.used,memory.total --format=csv,noheader,nounits | head -1); echo "GPU のメモリ 使用中 $u MB"')
+    try: gpu('bash setup/check.sh 2>&1 | grep -v cpu | grep -E "^(OK|NG)  " || true; u=$(nvidia-smi --query-gpu=memory.used,memory.total --format=csv,noheader,nounits | head -1); echo "GPU のメモリ 使用中 $u MB"')
     except SystemExit: r('Linux 側の環境',False,'動きません'); 
     print('点検が終わりました')
 DONE=threading.Event()
