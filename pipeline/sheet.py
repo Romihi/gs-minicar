@@ -1,0 +1,3 @@
+"""学習に使っていない写真と、同じ位置から描いた3Dを並べる。sheet.py <名前>  -> work/<名前>/check.jpg (上: 実写、下: 3D)"""
+import sys,os,glob,cv2,numpy as np; n=sys.argv[1]; H=os.environ['GSM_HOME']; G=sorted(glob.glob(f'{H}/output/{n}/test/*/gt/*.png')); assert G,'試験の絵がありません'; k=[G[i] for i in np.linspace(0,len(G)-1,15).astype(int)]
+row=[np.vstack([cv2.imread(g),cv2.imread(g.replace('/gt/','/renders/'))]) for g in k]; row=[cv2.copyMakeBorder(r,2,6,2,2,cv2.BORDER_CONSTANT,value=(255,255,255)) for r in row]; im=np.vstack([np.hstack(row[i:i+5]) for i in(0,5,10)]); s=min(1.,1800/im.shape[1]); cv2.imwrite(f"{os.environ['GSM_ROOT']}/work/{n}/check.jpg",cv2.resize(im,None,fx=s,fy=s,interpolation=cv2.INTER_AREA),[1,88]); print('見比べ:',f'work/{n}/check.jpg')

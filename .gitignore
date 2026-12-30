@@ -9,3 +9,4 @@ __pycache__/
 *.safetensors
 .env
 courses/local_*.json
+rigs/local_*.json

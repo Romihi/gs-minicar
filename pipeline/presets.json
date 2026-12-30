@@ -1,0 +1,68 @@
+{
+ "presets": {
+  "narrow": {
+   "label": "狭いコース",
+   "label_en": "Narrow course",
+   "steps": 650,
+   "train_x": 1,
+   "max_range_m": 2.0
+  },
+  "wide": {
+   "label": "広いコース",
+   "label_en": "Wide course",
+   "steps": 1400,
+   "train_x": 12,
+   "max_range_m": 3.0
+  }
+ },
+ "steps": {
+  "prep": [
+   "写真選びと車体の隠し方",
+   "Pick photos, mask the car"
+  ],
+  "sfm": [
+   "特徴点と照合",
+   "Features and matching"
+  ],
+  "ba": [
+   "カメラの位置",
+   "Camera positions"
+  ],
+  "gain": [
+   "写真ごとの明るさ",
+   "Photo brightness"
+  ],
+  "seg": [
+   "人と他の車を隠す",
+   "Mask people and cars"
+  ],
+  "rect": [
+   "学習用の写真",
+   "Training images"
+  ],
+  "train": [
+   "3Dの学習",
+   "Train the 3D"
+  ],
+  "check": [
+   "できばえの確認",
+   "Check the result"
+  ],
+  "depth": [
+   "奥行き",
+   "Depth"
+  ],
+  "walls": [
+   "壁",
+   "Walls"
+  ],
+  "bev": [
+   "床の図",
+   "Floor picture"
+  ],
+  "map": [
+   "2D地図",
+   "2D map"
+  ]
+ }
+}

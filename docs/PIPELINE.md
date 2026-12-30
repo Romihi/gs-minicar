@@ -8,6 +8,33 @@ bash pipeline/run.sh courses/<名前>.json train        # train 以降を実行�
 bash pipeline/run.sh courses/<名前>.json ba gain      # ba から gain までを実行する
 ```
 
+### 狭いコースと広いコース（Windows からも実行可能）
+
+`pipeline/run.py` は、同じ工程を1つのコマンドで順に実行します。Windows では GPU の工程だけを WSL で動かします。
+
+```bash
+python pipeline/run.py --check                              # 環境を点検する
+python pipeline/run.py --make 値.json                       # 設定ファイル courses/local_<名前>.json を作る
+python pipeline/run.py courses/local_<名前>.json            # 3Dモデルと check.jpg まで作る
+python pipeline/run.py courses/local_<名前>.json resume     # 終わっていない工程から続ける
+```
+
+`値.json` の項目は `pipeline/mkcfg.py` の `make` の引数です。`mode` で次のどちらかを選びます。標準値は `pipeline/presets.json` にあります。
+
+| | `narrow`（狭い） | `wide`（広い） |
+|---|---|---|
+| 位置の推定 | 写真だけ | LiDAR の走行線（`traj`）を初期値にし、写真で最適化（`pipeline/ba_lidar.py`） |
+| 学習の長さ | 1倍 | 12倍（スケジュール全体を延長） |
+| 座標 | 3Dモデル独自 | 走行線と同じ地図座標（m） |
+
+カメラの位置・向き・レンズ・車体の輪郭は `rigs/*.json` に書きます。項目は次のとおりです。
+
+- `size`: 処理する画像の幅と高さ。`lens` の値もこの画素数を基準とする
+- `cams.<カメラ名>`: `pos_m`（前・左・上、m）、`yaw_deg`（左+）、`pitch_deg`（下+）、`roll_deg`、`lens`（fx fy cx cy k1 k2 k3 k4）、`body`（車体の輪郭。画像の幅と高さを1とした割合。省略すると自動検出）
+- `cam_lag_s`: 写真の時刻の遅れ。ずれが20 ms 以上あれば、最適化の途中で推定した値に置き換える
+
+`rigs/local_*.json` は Git の管理対象外です。
+
 ## 工程一覧
 
 | 工程 | 処理内容 | 確認する点 |
@@ -21,6 +48,8 @@ bash pipeline/run.sh courses/<名前>.json ba gain      # ba から gain まで�
 | `train` | InstantGS で学習し、評価用の写真で画質を測定する | `score.json` |
 | `depth` | 写真1枚ごとに奥行きを推定する。**すべてのカメラを使用する** | – |
 | `walls` | 奥行きと3Dモデルの両方から壁を生成する | `map.png`、`report.json` |
+| `bev` | 全写真のカメラ位置を書き出し、床面に投影した画像を作成する | `lines/bev2x.png` で、床の模様や壁の下端が二重になっていないこと |
+| `map` | 自動検出した壁を線に変換し、`course_editor` で開ける地図フォルダを作成する | 最後に表示される「直す候補」の数 |
 
 ### マスクの確認
 
@@ -38,15 +67,34 @@ bash pipeline/run.sh courses/<名前>.json ba gain      # ba から gain まで�
 | `map.png`、`map.yaml` | 2D地図（1 px あたり 2 cm、ROS の地図形式） |
 | `score.json` | 評価用の写真で測定した画質。車体と人物を除いた `psnr_visible` を参照する |
 | `results.json` | InstantGS が出力する評価結果。マスクした領域も含むため、値は低くなる |
+| `lines/bev.png` | 床面に投影した画像（1 px あたり 1 cm）。`bev2x.png` は1 m ごとの目盛り付き |
+| `editor_maps/<名前>_<日時>/` | `course_editor` 用の地図フォルダ |
 
 ## 壁の線の仕上げ
 
 自動検出した壁の一部は、確認が必要な状態で残ります。最終的な壁の線は、人またはエージェントが引きます。
 
+### 画面で仕上げる（togikaidrive の `course_editor`）
+
+`map` の工程が、次の内容を含む地図フォルダを作成します。すき間が残っていても処理は止まらず、画面に印が付きます。
+
+- 2D地図、走行した線、自動検出した壁の線（`<名前>_walls.json`、単位は m）
+- 下敷きにする床面の画像、3Dモデル
+
+環境変数 `GSM_MAP_OUT` に togikaidrive の `data/maps/slam_toolbox` を指定すると、そのまま一覧に表示されます。既存の地図は上書きしません。
+
+```bash
+GSM_MAP_OUT=<togikaidrive>/data/maps/slam_toolbox bash pipeline/run.sh courses/<名前>.json map
+```
+
+`course_editor` の「地図の編集」→「壁の線（写真の上で直す）」で、線の修正、下書きの読み込み、元の写真との照合、壁の下端への自動合わせを行います。写真を使う機能には、`course_editor` を実行するPCに、このリポジトリと `work/<名前>/` が必要です。場所は環境変数 `GS_MINICAR_DIR` で指定します（省略時は togikaidrive の隣の `gs-minicar`）。
+
+実寸との差は、同じ画面の「縮尺の調整」で直します。3Dモデルから作り直す場合は、画面に表示される値を `unit_m` に設定してください。
+
+### コマンドで仕上げる
+
 ```bash
 . ./env.sh; n=<名前>
-STEP=1 OUT=poses_all.npz $PYC pipeline/export_poses.py work/$n/recon baD   # 全写真のカメラ位置を書き出す
-$PYC wall_lines/bev.py $n                                                  # 床面に投影した画像を作成する
 ```
 
 1. **下書きを作成する。** `work/<名前>/lines/bev2x.png` を見ながら壁の下端をなぞり、`draft.json` に記録します。エージェントに依頼する場合は `prompts/wall.txt` を使用し、`{X0}` などを `bev.py` が表示する値で置き換えます。

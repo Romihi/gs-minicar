@@ -1,7 +1,8 @@
 #!/bin/bash
-# 録画から3Dと壁の線まで。bash pipeline/run.sh <courses/名前.json> [始める段] [終わる段]
-# 段: prep sfm ba gain seg rect train depth walls
-set -eo pipefail; . "$(dirname "$0")/../env.sh"; cd "$GSM_ROOT"; cf=$1; ALL=(prep sfm ba gain seg rect train depth walls); from=${2:-prep}; to=${3:-walls}
+# 録画から3Dと壁の線、course_editor 用の地図まで。bash pipeline/run.sh <courses/名前.json> [始める段] [終わる段]
+# 段: prep sfm ba gain seg rect train depth walls bev map
+# GSM_MAP_OUT=<フォルダ> を付けると、course_editor 用の地図をそこに作る(例: togikaidrive の data/maps/slam_toolbox)
+set -eo pipefail; . "$(dirname "$0")/../env.sh"; cd "$GSM_ROOT"; cf=$1; ALL=(prep sfm ba gain seg rect train depth walls bev map); from=${2:-prep}; to=${3:-map}
 [ -f "$cf" ] || { echo "設定がありません: $cf"; exit 1; }
 eval "$("$PYA" - "$cf" <<'P'
 import json,sys,re,shlex; c=json.load(open(sys.argv[1],encoding='utf8')); assert re.fullmatch(r'[A-Za-z0-9_-]+',c['name']),'name は英数字と _ - だけ'; q=lambda k,v:print(k+'='+shlex.quote(str(v)))
@@ -22,5 +23,7 @@ step() { case $1 in
  train) bash pipeline/train.sh $n;;
  depth) py pipeline/export_poses.py $R baD; "$PYA" pipeline/depth.py work/$n "$DAV" 2>&1 | tail -2; [ -f work/$n/depth.npz ];;
  walls) py pipeline/build.py "$cf"; [ -f work/$n/walls.json ];;
+ bev) STEP=1 OUT=poses_all.npz py pipeline/export_poses.py $R baD; py wall_lines/bev.py $n; [ -f work/$n/lines/bev.png ];;
+ map) py wall_lines/export_map.py $n;;
 esac; }
 on=0; for s in ${ALL[@]}; do [ $s = $from ] && on=1; [ $on = 1 ] && { t=$SECONDS; echo "=== $s"; step $s; echo "--- $s $((SECONDS-t))s"; }; [ $s = $to ] && break; done; echo "完了: work/$n"
